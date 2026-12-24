@@ -1,0 +1,6 @@
+{
+  "name": "MESS MANAGER",
+  "description": "A minimalist SaaS mess management dashboard for tracking members, daily meals, deposits, bazar expenses, rice inventory, transactions, notices, and complaints in BDT (৳).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

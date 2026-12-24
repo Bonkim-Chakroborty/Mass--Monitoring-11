@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-bn: "Hind Siliguri", "Noto Sans Bengali", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-obsidian: #111214;
+  --color-charcoal: #1A1C20;
+  --color-canvas: #F4F5F7;
+  --color-lime-accent: #C6F432;
+  --color-lime-deep: #84B800;
+  --color-lime-soft: #EFFAD4;
+  --color-lavender-accent: #9D8DF1;
+  --color-lavender-soft: #EFEAFE;
+  --color-mint-soft: #E6F6EC;
+  --color-sky-soft: #EBF3FE;
+  --color-amber-soft: #FEF3E2;
+  --color-blush-soft: #FCECEC;
+}
+
+@layer base {
+  html, body {
+    font-family: var(--font-sans);
+    background-color: #F4F5F7;
+    color: #141518;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  html[lang="bn"],
+  html[lang="bn"] body {
+    font-family: var(--font-bn);
+    line-height: 1.5;
+  }
+
+  html[lang="bn"] h1,
+  html[lang="bn"] h2,
+  html[lang="bn"] h3,
+  html[lang="bn"] h4,
+  html[lang="bn"] .font-display {
+    font-family: var(--font-bn);
+  }
+
+  html[lang="bn"] .font-mono-num {
+    font-family: var(--font-bn);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Subtle custom scrollbars for sidebar & data tables */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(17, 18, 20, 0.14);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(17, 18, 20, 0.25);
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+}

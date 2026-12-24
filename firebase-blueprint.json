@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "MessSettings": {
+      "title": "MessSettings",
+      "description": "Single mess configuration profile including fixed meal rate and daily ON/OFF window.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "messName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "managerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 240 },
+        "fixedMealRate": { "type": "number" },
+        "mealWindowOpen": { "type": "string", "maxLength": 5, "pattern": "^([01]\\d|2[0-3]):([0-5]\\d)$" },
+        "mealWindowClose": { "type": "string", "maxLength": 5, "pattern": "^([01]\\d|2[0-3]):([0-5]\\d)$" },
+        "managerOpeningBalance": { "type": "number" },
+        "monthlyFixedCost": { "type": "number" },
+        "monthLabel": { "type": "string", "maxLength": 40 },
+        "riceAlertThresholdKg": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "messName", "managerName", "address", "fixedMealRate", "mealWindowOpen", "mealWindowClose", "managerOpeningBalance", "monthlyFixedCost", "monthLabel", "riceAlertThresholdKg", "createdAt", "updatedAt"]
+    },
+    "MessMember": {
+      "title": "MessMember",
+      "description": "Registered member belonging to the mess.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "phone": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["Manager", "Assistant Manager", "Member"] },
+        "joinDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "phone", "email", "role", "joinDate", "status", "createdAt", "updatedAt"]
+    },
+    "MessMeal": {
+      "title": "MessMeal",
+      "description": "Single daily ON/OFF meal entry per member per day.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["ON", "OFF"] },
+        "finalized": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "date", "memberId", "status", "finalized", "note", "createdAt", "updatedAt"]
+    },
+    "MessDeduction": {
+      "title": "MessDeduction",
+      "description": "Immutable daily finalized meal list and atomic deduction batch reference.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "mealRate": { "type": "number" },
+        "onMemberIds": { "type": "array" },
+        "onCount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "managerMemberId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "executedBy": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "executedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "date", "mealRate", "onMemberIds", "onCount", "totalAmount", "managerMemberId", "executedBy", "executedAt", "createdAt"]
+    },
+    "MessAccountTransaction": {
+      "title": "MessAccountTransaction",
+      "description": "Immutable accounting debit entry for member or manager meal deductions.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "deductionRef": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "accountType": { "type": "string", "enum": ["member", "manager"] },
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["member_meal_deduction", "manager_meal_deduction"] },
+        "amount": { "type": "number" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "deductionRef", "date", "accountType", "memberId", "kind", "amount", "description", "createdAt"]
+    },
+    "MessDeposit": {
+      "title": "MessDeposit",
+      "description": "Member meal fund deposit recorded in BDT.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["Cash", "bKash", "Nagad", "Bank"] },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "date", "memberId", "amount", "method", "note", "createdAt"]
+    },
+    "MessBazar": {
+      "title": "MessBazar",
+      "description": "Daily bazar shopping expense recorded in BDT.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "shopperId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "items": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "category": { "type": "string", "enum": ["Vegetables & Fish", "Meat & Poultry", "Grocery & Spices", "Cooking Oil & Gas", "Utilities", "Other"] },
+        "amount": { "type": "number" },
+        "paidFrom": { "type": "string", "enum": ["Mess Fund", "Personal"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "date", "shopperId", "items", "category", "amount", "paidFrom", "createdAt"]
+    },
+    "MessRiceLog": {
+      "title": "MessRiceLog",
+      "description": "Rice stock purchase or daily consumption entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "type": { "type": "string", "enum": ["stock_in", "consumed"] },
+        "quantityKg": { "type": "number" },
+        "costBdt": { "type": "number" },
+        "memberId": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "date", "type", "quantityKg", "costBdt", "memberId", "note", "createdAt"]
+    },
+    "MessNotice": {
+      "title": "MessNotice",
+      "description": "Announcement posted on the mess notice board.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "priority": { "type": "string", "enum": ["Normal", "Important"] },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "body", "date", "authorName", "priority", "pinned", "createdAt", "updatedAt"]
+    },
+    "MessComplaint": {
+      "title": "MessComplaint",
+      "description": "Member feedback or complaint ticket.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["Food Quality", "Bazar & Cost", "Hygiene", "Timing", "Other"] },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "status": { "type": "string", "enum": ["Open", "In Review", "Resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "description", "memberId", "category", "date", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/messSettings/{ownerId}": {
+      "schema": { "$ref": "#/entities/MessSettings" },
+      "description": "Single mess workspace configuration."
+    },
+    "/messMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/MessMember" },
+      "description": "Owner-scoped mess member directory."
+    },
+    "/messMeals/{mealId}": {
+      "schema": { "$ref": "#/entities/MessMeal" },
+      "description": "Owner-scoped single daily meal ON/OFF records."
+    },
+    "/messDeductions/{deductionId}": {
+      "schema": { "$ref": "#/entities/MessDeduction" },
+      "description": "Immutable daily meal deduction batch snapshots."
+    },
+    "/messAccountTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/MessAccountTransaction" },
+      "description": "Immutable double-entry audit trail for member and manager deductions."
+    },
+    "/messDeposits/{depositId}": {
+      "schema": { "$ref": "#/entities/MessDeposit" },
+      "description": "Owner-scoped member deposits in BDT."
+    },
+    "/messBazars/{bazarId}": {
+      "schema": { "$ref": "#/entities/MessBazar" },
+      "description": "Owner-scoped bazar expenses in BDT."
+    },
+    "/messRiceLogs/{logId}": {
+      "schema": { "$ref": "#/entities/MessRiceLog" },
+      "description": "Owner-scoped rice stock and daily consumption entries."
+    },
+    "/messNotices/{noticeId}": {
+      "schema": { "$ref": "#/entities/MessNotice" },
+      "description": "Owner-scoped mess notice board entries."
+    },
+    "/messComplaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/MessComplaint" },
+      "description": "Owner-scoped member complaint tickets."
+    }
+  }
+}

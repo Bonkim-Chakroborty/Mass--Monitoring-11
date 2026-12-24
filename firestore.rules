@@ -1,0 +1,323 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidHHMM(t) {
+      return t is string && t.size() == 5 && t.matches('^([01]\\d|2[0-3]):([0-5]\\d)$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerData(data) {
+      return isVerified() && data.ownerId == request.auth.uid;
+    }
+
+    function hasMyPrefix(docId) {
+      return request.auth.uid.size() >= 8
+        && docId.size() > 9
+        && docId[0:9] == (request.auth.uid[0:8] + '_');
+    }
+
+    function isValidMessSettings(data) {
+      return data.keys().hasAll(['ownerId', 'messName', 'managerName', 'address', 'fixedMealRate', 'mealWindowOpen', 'mealWindowClose', 'managerOpeningBalance', 'monthlyFixedCost', 'monthLabel', 'riceAlertThresholdKg', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'messName', 'managerName', 'address', 'fixedMealRate', 'mealWindowOpen', 'mealWindowClose', 'managerOpeningBalance', 'monthlyFixedCost', 'monthLabel', 'riceAlertThresholdKg', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && data.messName is string && data.messName.size() > 0 && data.messName.size() <= 80
+        && data.managerName is string && data.managerName.size() > 0 && data.managerName.size() <= 80
+        && data.address is string && data.address.size() <= 240
+        && data.fixedMealRate is number && data.fixedMealRate >= 1 && data.fixedMealRate <= 5000
+        && isValidHHMM(data.mealWindowOpen)
+        && isValidHHMM(data.mealWindowClose)
+        && data.managerOpeningBalance is number && data.managerOpeningBalance >= 0 && data.managerOpeningBalance <= 5000000
+        && data.monthlyFixedCost is number && data.monthlyFixedCost >= 0 && data.monthlyFixedCost <= 100000
+        && data.monthLabel is string && data.monthLabel.size() <= 40
+        && data.riceAlertThresholdKg is number && data.riceAlertThresholdKg >= 0 && data.riceAlertThresholdKg <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessMember(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'phone', 'email', 'role', 'joinDate', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'phone', 'email', 'role', 'joinDate', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.phone is string && data.phone.size() > 0 && data.phone.size() <= 32
+        && data.email is string && data.email.size() <= 120
+        && data.role in ['Manager', 'Assistant Manager', 'Member']
+        && isValidDateStr(data.joinDate)
+        && data.status in ['active', 'inactive']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessMeal(data) {
+      return data.keys().hasAll(['ownerId', 'date', 'memberId', 'status', 'finalized', 'note', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'date', 'memberId', 'status', 'finalized', 'note', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isValidDateStr(data.date)
+        && isValidId(data.memberId)
+        && data.status in ['ON', 'OFF']
+        && data.finalized is bool
+        && data.note is string && data.note.size() <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessDeduction(data) {
+      return data.keys().hasAll(['ownerId', 'date', 'mealRate', 'onMemberIds', 'onCount', 'totalAmount', 'managerMemberId', 'executedBy', 'executedAt', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'date', 'mealRate', 'onMemberIds', 'onCount', 'totalAmount', 'managerMemberId', 'executedBy', 'executedAt', 'createdAt'])
+        && data.ownerId == request.auth.uid
+        && isValidDateStr(data.date)
+        && data.mealRate is number && data.mealRate >= 1 && data.mealRate <= 5000
+        && data.onMemberIds is list && data.onMemberIds.size() > 0 && data.onMemberIds.size() <= 200
+        && data.onMemberIds[0] is string
+        && data.onCount is number && data.onCount == data.onMemberIds.size()
+        && data.totalAmount is number && data.totalAmount == data.onCount * data.mealRate
+        && isValidId(data.managerMemberId)
+        && data.executedBy is string && data.executedBy.size() > 0 && data.executedBy.size() <= 80
+        && data.executedAt is string && data.executedAt.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMessAccountTransaction(data) {
+      return data.keys().hasAll(['ownerId', 'deductionRef', 'date', 'accountType', 'memberId', 'kind', 'amount', 'description', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'deductionRef', 'date', 'accountType', 'memberId', 'kind', 'amount', 'description', 'createdAt'])
+        && data.ownerId == request.auth.uid
+        && data.deductionRef is string && data.deductionRef.size() > 0 && data.deductionRef.size() <= 64
+        && isValidDateStr(data.date)
+        && data.accountType in ['member', 'manager']
+        && isValidId(data.memberId)
+        && data.kind in ['member_meal_deduction', 'manager_meal_deduction']
+        && data.amount is number && data.amount > 0 && data.amount <= 500000
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMessDeposit(data) {
+      return data.keys().hasAll(['ownerId', 'date', 'memberId', 'amount', 'method', 'note', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'date', 'memberId', 'amount', 'method', 'note', 'createdAt'])
+        && data.ownerId == request.auth.uid
+        && isValidDateStr(data.date)
+        && isValidId(data.memberId)
+        && data.amount is number && data.amount > 0 && data.amount <= 500000
+        && data.method in ['Cash', 'bKash', 'Nagad', 'Bank']
+        && data.note is string && data.note.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMessBazar(data) {
+      return data.keys().hasAll(['ownerId', 'date', 'shopperId', 'items', 'category', 'amount', 'paidFrom', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'date', 'shopperId', 'items', 'category', 'amount', 'paidFrom', 'createdAt'])
+        && data.ownerId == request.auth.uid
+        && isValidDateStr(data.date)
+        && isValidId(data.shopperId)
+        && data.items is string && data.items.size() > 0 && data.items.size() <= 240
+        && data.category in ['Vegetables & Fish', 'Meat & Poultry', 'Grocery & Spices', 'Cooking Oil & Gas', 'Utilities', 'Other']
+        && data.amount is number && data.amount > 0 && data.amount <= 500000
+        && data.paidFrom in ['Mess Fund', 'Personal']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMessRiceLog(data) {
+      return data.keys().hasAll(['ownerId', 'date', 'type', 'quantityKg', 'costBdt', 'memberId', 'note', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'date', 'type', 'quantityKg', 'costBdt', 'memberId', 'note', 'createdAt'])
+        && data.ownerId == request.auth.uid
+        && isValidDateStr(data.date)
+        && data.type in ['stock_in', 'consumed']
+        && data.quantityKg is number && data.quantityKg > 0 && data.quantityKg <= 5000
+        && data.costBdt is number && data.costBdt >= 0 && data.costBdt <= 500000
+        && data.memberId is string && data.memberId.size() <= 128
+        && data.note is string && data.note.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMessNotice(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'body', 'date', 'authorName', 'priority', 'pinned', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'body', 'date', 'authorName', 'priority', 'pinned', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 120
+        && data.body is string && data.body.size() > 0 && data.body.size() <= 1000
+        && isValidDateStr(data.date)
+        && data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 80
+        && data.priority in ['Normal', 'Important']
+        && data.pinned is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessComplaint(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'description', 'memberId', 'category', 'date', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'description', 'memberId', 'category', 'date', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 120
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 1000
+        && isValidId(data.memberId)
+        && data.category in ['Food Quality', 'Bazar & Cost', 'Hygiene', 'Timing', 'Other']
+        && isValidDateStr(data.date)
+        && data.status in ['Open', 'In Review', 'Resolved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /messSettings/{ownerId} {
+      allow get: if isVerified() && isValidId(ownerId) && ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(ownerId) && ownerId == request.auth.uid
+        && isValidMessSettings(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(ownerId) && ownerId == request.auth.uid
+        && isValidMessSettings(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['messName', 'managerName', 'address', 'fixedMealRate', 'mealWindowOpen', 'mealWindowClose', 'managerOpeningBalance', 'monthlyFixedCost', 'monthLabel', 'riceAlertThresholdKg', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /messMembers/{memberId} {
+      allow get: if isValidId(memberId) && isOwnerData(existing());
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(memberId)
+        && isValidMessMember(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(memberId) && isOwnerData(existing())
+        && isValidMessMember(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'email', 'role', 'joinDate', 'status', 'updatedAt']);
+      allow delete: if isValidId(memberId) && isOwnerData(existing());
+    }
+
+    match /messMeals/{mealId} {
+      allow get: if isVerified() && isValidId(mealId)
+        && ((resource == null && hasMyPrefix(mealId)) || (resource != null && isOwnerData(existing())));
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(mealId)
+        && isValidMessMeal(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      // Terminal state locking: once finalized == true, cannot be mutated
+      allow update: if isVerified() && isValidId(mealId) && isOwnerData(existing())
+        && existing().finalized == false
+        && isValidMessMeal(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'finalized', 'note', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Permanent immutable daily deduction snapshot (append-only, never updated/deleted)
+    match /messDeductions/{deductionId} {
+      allow get: if isVerified() && isValidId(deductionId)
+        && ((resource == null && hasMyPrefix(deductionId)) || (resource != null && isOwnerData(existing())));
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(deductionId)
+        && isValidMessDeduction(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Permanent immutable double-entry accounting audit trail (append-only, never updated/deleted)
+    match /messAccountTransactions/{txId} {
+      allow get: if isValidId(txId) && isOwnerData(existing());
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(txId)
+        && isValidMessAccountTransaction(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /messDeposits/{depositId} {
+      allow get: if isValidId(depositId) && isOwnerData(existing());
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(depositId)
+        && isValidMessDeposit(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(depositId) && isOwnerData(existing());
+    }
+
+    match /messBazars/{bazarId} {
+      allow get: if isValidId(bazarId) && isOwnerData(existing());
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(bazarId)
+        && isValidMessBazar(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(bazarId) && isOwnerData(existing());
+    }
+
+    match /messRiceLogs/{logId} {
+      allow get: if isValidId(logId) && isOwnerData(existing());
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(logId)
+        && isValidMessRiceLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isOwnerData(existing());
+    }
+
+    match /messNotices/{noticeId} {
+      allow get: if isValidId(noticeId) && isOwnerData(existing());
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(noticeId)
+        && isValidMessNotice(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(noticeId) && isOwnerData(existing())
+        && isValidMessNotice(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'priority', 'pinned', 'updatedAt']);
+      allow delete: if isValidId(noticeId) && isOwnerData(existing());
+    }
+
+    match /messComplaints/{complaintId} {
+      allow get: if isValidId(complaintId) && isOwnerData(existing());
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(complaintId)
+        && isValidMessComplaint(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(complaintId) && isOwnerData(existing())
+        && isValidMessComplaint(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'status', 'updatedAt']);
+      allow delete: if isValidId(complaintId) && isOwnerData(existing());
+    }
+  }
+}
