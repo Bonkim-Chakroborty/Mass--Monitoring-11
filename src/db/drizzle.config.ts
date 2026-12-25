@@ -13,6 +13,10 @@ if (!sqlDbName) throw new Error('SQL_DB_NAME must be set in environment variable
 if (!user) throw new Error('SQL_ADMIN_USER must be set in environment variables.');
 if (!password) throw new Error('SQL_ADMIN_PASSWORD must be set in environment variables.');
 
+const isUnixSocket = sqlHost.startsWith('/');
+const useSsl = !isUnixSocket && process.env['SQL_SSL'] === 'true';
+const sqlPort = !isUnixSocket && process.env['SQL_PORT'] ? Number(process.env['SQL_PORT']) : undefined;
+
 export default defineConfig({
   schema: './src/db/schema.ts',
   out: './drizzle',
@@ -20,10 +24,11 @@ export default defineConfig({
   schemaFilter: ['public'],
   dbCredentials: {
     host: sqlHost,
+    ...(sqlPort ? { port: sqlPort } : {}),
     user,
     password,
     database: sqlDbName,
-    ssl: false,
+    ssl: useSsl ? { rejectUnauthorized: true } : false,
   },
   verbose: true,
 });

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { auth, googleProvider } from './lib/firebase';
+import { auth, googleProvider, isFirebaseSyncDisabled } from './lib/firebase';
 import {
   createBazarCloud,
   createDepositCloud,
@@ -275,7 +275,7 @@ function MessManagerShell({
   };
 
   useEffect(() => {
-    if (!authReady || !user) return;
+    if (isFirebaseSyncDisabled || !authReady || !user) return;
     let active = true;
     setCloudLoading(true);
     loadWorkspaceFromCloud(user.uid)
@@ -394,6 +394,10 @@ function MessManagerShell({
   );
 
   const handleSignInGoogle = async () => {
+    if (isFirebaseSyncDisabled) {
+      showToast('Legacy Google cloud sync is disabled in this test environment.');
+      return;
+    }
     try {
       await signInWithPopup(auth, googleProvider);
       showToast(t.toasts.signedInCloud);
@@ -685,7 +689,7 @@ function MessManagerShell({
   };
 
   const handleSeedCloudSample = async () => {
-    if (!user) return;
+    if (isFirebaseSyncDisabled || !user) return;
     await seedSampleWorkspaceToCloud(user.uid, {
       settings,
       members: SEED_MEMBERS,
@@ -1175,6 +1179,11 @@ function AppWithAuthAndI18n() {
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
+    if (isFirebaseSyncDisabled) {
+      setUser(null);
+      setAuthReady(true);
+      return;
+    }
     const unsub = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setAuthReady(true);

@@ -3,6 +3,10 @@ import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
+export const isFirebaseSyncDisabled =
+  (import.meta.env.VITE_DISABLE_FIREBASE_SYNC as string | undefined)?.trim().toLowerCase() ===
+  'true';
+
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
@@ -62,7 +66,7 @@ export function handleFirestoreError(
 
 let connectionChecked = false;
 export async function testConnection(): Promise<void> {
-  if (connectionChecked) return;
+  if (isFirebaseSyncDisabled || connectionChecked) return;
   connectionChecked = true;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
@@ -76,4 +80,6 @@ export async function testConnection(): Promise<void> {
   }
 }
 
-void testConnection();
+if (!isFirebaseSyncDisabled) {
+  void testConnection();
+}
