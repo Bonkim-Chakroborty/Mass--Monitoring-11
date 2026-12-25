@@ -13,6 +13,7 @@ import {
 import { adminAuth } from '../lib/firebase-admin.ts';
 import { ensureDatabaseSeeded } from '../db/seed.ts';
 import { hashToken } from '../server/domain.ts';
+import { isAllowedOrigin } from '../server/origin.ts';
 import { getDashboardPathForRole, type AccountStatus, type AppRole, type Permission } from '../types/auth.ts';
 
 export const SESSION_COOKIE_NAME = 'mm_session';
@@ -62,26 +63,30 @@ export function parseCookieHeader(cookieHeader: string | undefined): Record<stri
 
 export function setSessionCookie(res: Response, rawToken: string, expiresAt: Date): void {
   const maxAge = Math.max(1, Math.floor((expiresAt.getTime() - Date.now()) / 1000));
+  const sameSiteMode = (process.env['COOKIE_SAME_SITE'] ?? 'none').trim().toLowerCase();
+  const isLax = sameSiteMode === 'lax';
   const cookieParts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(rawToken)}`,
     'Path=/',
     'HttpOnly',
     'Secure',
-    'SameSite=None',
-    'Partitioned',
+    isLax ? 'SameSite=Lax' : 'SameSite=None',
+    ...(!isLax ? ['Partitioned'] : []),
     `Max-Age=${maxAge}`,
   ];
   res.append('Set-Cookie', cookieParts.join('; '));
 }
 
 export function clearSessionCookie(res: Response): void {
+  const sameSiteMode = (process.env['COOKIE_SAME_SITE'] ?? 'none').trim().toLowerCase();
+  const isLax = sameSiteMode === 'lax';
   const cookieParts = [
     `${SESSION_COOKIE_NAME}=`,
     'Path=/',
     'HttpOnly',
     'Secure',
-    'SameSite=None',
-    'Partitioned',
+    isLax ? 'SameSite=Lax' : 'SameSite=None',
+    ...(!isLax ? ['Partitioned'] : []),
     'Max-Age=0',
     'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
   ];
@@ -95,15 +100,7 @@ function setNoStoreHeaders(res: Response): void {
 }
 
 function isSameOriginRequest(req: Request): boolean {
-  const origin = req.headers.origin;
-  if (!origin) return true; // non-browser / same-origin CLI
-  const host = (req.headers['x-forwarded-host'] as string | undefined) || req.headers.host;
-  if (!host) return false;
-  try {
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
+  return isAllowedOrigin(req.headers.origin, req);
 }
 
 async function resolvePermissionsForUser(userId: number, roleId: number): Promise<Permission[]> {

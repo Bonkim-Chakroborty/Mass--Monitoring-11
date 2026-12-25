@@ -1,0 +1,39 @@
+# Dependencies & build artifacts (installed/built cleanly in Docker)
+node_modules
+dist
+server.js
+
+# Version control & local tooling
+.git
+.gitignore
+.aistudio
+.playwright-cli
+.vercel
+.vscode
+.idea
+
+# Secrets & environment files (NEVER bake into container images)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+service-account*.json
+firebase-adminsdk*.json
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Frontend-only & deployment metadata not required by backend runtime
+public
+deploy
+index.html
+favicon.ico
+vite.config.ts
+eslint.config.mjs
+vercel.json
+bun.lock
+*.md
